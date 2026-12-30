@@ -2536,11 +2536,8 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                             startHeadTracking()
                         }, 500)
                     }
-                    delay(1000) // should ideally have a callback when it's taken over because for some reason android doesn't dispatch when it's paused
-                    if (takingOverFor == "music") {
-                        Log.d(TAG, "resuming again just in case")
-                        MediaController.sendPlay(force = true)
-                    }
+                    // Avoid sending a second forced PLAY: some media apps interpret repeated
+                    // media-key events inconsistently after an audio-route change.
                 }
             } else {
                 Log.d(
@@ -2623,6 +2620,13 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             } else {
                 connectToSocket(bluetoothAdapter, device!!)
                 connectAudio(this, device)
+                if (takingOverFor == "music") {
+                    CoroutineScope(Dispatchers.IO).launch {
+                        delay(800) // let the A2DP route settle before resuming the media session
+                        Log.d(TAG, "Resuming music once after audio takeover")
+                        MediaController.sendPlay(replayWhenPaused = true)
+                    }
+                }
 //                isConnectedLocally = true
             }
         }
@@ -3045,9 +3049,6 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                             e.printStackTrace()
                         } finally {
                             bluetoothAdapter.closeProfileProxy(BluetoothProfile.A2DP, proxy)
-                            if (MediaController.pausedWhileTakingOver) {
-                                MediaController.sendPlay()
-                            }
                         }
                     }
                     else {
