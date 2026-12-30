@@ -70,6 +70,9 @@ jobs:
           RELEASE_KEY_ALIAS=$RELEASE_KEY_ALIAS
           RELEASE_KEY_PASSWORD=$RELEASE_KEY_PASSWORD
           EOF
+          echo "SIGNING_STORE_PASSWORD=$RELEASE_STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "SIGNING_KEY_ALIAS=$RELEASE_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "SIGNING_KEY_PASSWORD=$RELEASE_KEY_PASSWORD" >> "$GITHUB_ENV"
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
         with:
@@ -78,7 +81,7 @@ jobs:
         run: yes | sdkmanager --licenses
       - name: Install NDK
         run: |
-          sdkmanager "ndk;30.0.14904198"
+          sdkmanager "ndk;30.0.14904198" "build-tools;36.0.0"
 
       - name: Build debug APK for PRs
         if: github.event_name == 'pull_request'
@@ -88,6 +91,26 @@ jobs:
         if: github.event_name != 'pull_request'
         run: ./gradlew collectReleaseArtifacts
         working-directory: android
+      - name: Align and sign APKs with Android APK Signature Scheme
+        if: github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          for apk in release/*release.apk release/*debug.apk; do
+            [ -f "$apk" ] || continue
+            aligned="${apk%.apk}-aligned.apk"
+            signed="${apk%.apk}-signed.apk"
+            "$ANDROID_HOME/build-tools/36.0.0/zipalign" -f -p 4 "$apk" "$aligned"
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
+              --ks android/release.keystore \
+              --ks-key-alias "$SIGNING_KEY_ALIAS" \
+              --ks-pass env:SIGNING_STORE_PASSWORD \
+              --key-pass env:SIGNING_KEY_PASSWORD \
+              --out "$signed" "$aligned"
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$signed"
+            mv "$signed" "$apk"
+            rm -f "$aligned"
+          done
+
       - name: Get app version
         id: version
         working-directory: android
