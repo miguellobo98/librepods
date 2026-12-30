@@ -67,11 +67,12 @@ class PopupWindow(
         height = WindowManager.LayoutParams.WRAP_CONTENT
         val displayMetrics = context.resources.displayMetrics
         val screenWidthDp = displayMetrics.widthPixels / displayMetrics.density
-        width = if (screenWidthDp >= 600) {
-            (400 * displayMetrics.density).toInt()
+        val popupWidthDp = if (screenWidthDp >= 600) {
+            400f
         } else {
-            WindowManager.LayoutParams.MATCH_PARENT
+            (screenWidthDp - 32f).coerceAtLeast(280f)
         }
+        width = (popupWidthDp * displayMetrics.density).toInt()
         type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         format = PixelFormat.TRANSLUCENT
         gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL

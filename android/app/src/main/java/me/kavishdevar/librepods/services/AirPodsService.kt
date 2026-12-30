@@ -1265,9 +1265,11 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             }
 
             if (newInEarData.contains(true) && inEarData == listOf(false, false)) {
-                connectAudio(this@AirPodsService, device)
+                // Register before requesting the profile connection so we cannot miss
+                // the A2DP CONNECTED broadcast on fast devices.
                 justEnabledA2dp = true
                 registerA2dpConnectionReceiver()
+                connectAudio(this@AirPodsService, device)
                 if (MediaController.getMusicActive()) {
                     MediaController.userPlayedTheMedia = true
                 }
@@ -1281,8 +1283,15 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             val nowSingle = newInEarData.count { it } == 1
 
             if (wasNone && nowSingle) {
-                MediaController.sendPlay()
-                MediaController.iPausedTheMedia = false
+                // When A2DP was just enabled, wait for the output profile to connect.
+                // Sending PLAY here can reach the media session before Bluetooth audio
+                // is routed, and also clears iPausedTheMedia before the connection callback.
+                if (!justEnabledA2dp) {
+                    MediaController.sendPlay()
+                    MediaController.iPausedTheMedia = false
+                } else {
+                    Log.d(TAG, "Waiting for A2DP connection before resuming playback")
+                }
                 return
             }
 
@@ -1334,11 +1343,12 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
 
                     if (state == BluetoothProfile.STATE_CONNECTED && previousState != BluetoothProfile.STATE_CONNECTED && device?.address == this@AirPodsService.device?.address) {
 
-                        Log.d("MediaController", "A2DP connected, sending play command")
-                        MediaController.sendPlay()
-                        MediaController.iPausedTheMedia = false
-
+                        Log.d("MediaController", "A2DP connected; waiting for the Bluetooth audio route to settle")
                         context.unregisterReceiver(this)
+                        Handler(Looper.getMainLooper()).postDelayed({
+                            MediaController.sendPlay()
+                            MediaController.iPausedTheMedia = false
+                        }, 800)
                     }
                 }
             }
@@ -2526,11 +2536,8 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                             startHeadTracking()
                         }, 500)
                     }
-                    delay(1000) // should ideally have a callback when it's taken over because for some reason android doesn't dispatch when it's paused
-                    if (takingOverFor == "music") {
-                        Log.d(TAG, "resuming again just in case")
-                        MediaController.sendPlay(force = true)
-                    }
+                    // Avoid sending a second forced PLAY: some media apps interpret repeated
+                    // media-key events inconsistently after an audio-route change.
                 }
             } else {
                 Log.d(
@@ -2613,6 +2620,13 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             } else {
                 connectToSocket(bluetoothAdapter, device!!)
                 connectAudio(this, device)
+                if (takingOverFor == "music") {
+                    CoroutineScope(Dispatchers.IO).launch {
+                        delay(800) // let the A2DP route settle before resuming the media session
+                        Log.d(TAG, "Resuming music once after audio takeover")
+                        MediaController.sendPlay(replayWhenPaused = true)
+                    }
+                }
 //                isConnectedLocally = true
             }
         }
@@ -3035,9 +3049,6 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                             e.printStackTrace()
                         } finally {
                             bluetoothAdapter.closeProfileProxy(BluetoothProfile.A2DP, proxy)
-                            if (MediaController.pausedWhileTakingOver) {
-                                MediaController.sendPlay()
-                            }
                         }
                     }
                     else {

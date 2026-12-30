@@ -126,6 +126,10 @@ object MediaController {
             }
 
             Log.d("MediaController", "Configs received: ${configs?.size ?: 0} configurations")
+            configs?.forEach { config ->
+                Log.d("MediaController", "AUDIO_DIAG config=$config attributes=${config.audioAttributes}")
+            }
+            Log.d("MediaController", "AUDIO_DIAG active=$isActive lastKnown=$lastKnownIsMusicActive pausedByUs=$iPausedTheMedia pausedTakingOver=$pausedWhileTakingOver")
             val currentActiveContentTypes = configs?.flatMap { config ->
                 Log.d("MediaController", "Processing config: ${config}, audioAttributes: ${config.audioAttributes}")
                 config.audioAttributes?.let { attrs ->
@@ -198,7 +202,15 @@ object MediaController {
                 }
             }
 
-            lastKnownIsMusicActive = hasNewMusicOrMovie && isActive
+            // Some Android builds temporarily omit audio attributes from playback
+            // configurations when a media app moves to the background. Do not interpret
+            // that missing metadata as playback stopping: isMusicActive can remain true.
+            // Keep the previous music state until Android reports that playback is inactive.
+            lastKnownIsMusicActive = if (!isActive) {
+                false
+            } else {
+                hasNewMusicOrMovie || lastKnownIsMusicActive == true
+            }
         }
     }
 
