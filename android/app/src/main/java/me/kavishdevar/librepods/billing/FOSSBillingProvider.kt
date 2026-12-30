@@ -20,26 +20,18 @@ package me.kavishdevar.librepods.billing
 
 import android.app.Activity
 import android.content.Context
-import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import me.kavishdevar.librepods.R
 
 class FOSSBillingProvider(context: Context): BillingProvider {
-    private val _isPremium = MutableStateFlow(false)
+    private val _isPremium = MutableStateFlow(true)
     override val isPremium: StateFlow<Boolean> = _isPremium
 
     private val _price = MutableStateFlow(context.getString(R.string.name_your_own_price))
     override val price: StateFlow<String> = _price
 
-    private val sharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-
-
-    init {
-        // This build is intentionally fully unlocked and does not contact any
-        // external billing or sponsorship service.
-        _isPremium.value = true
-    }
+    // This build is intentionally fully unlocked and has no online billing.
 
     override fun purchase(activity: Activity) {
         // No online purchase flow in the offline FOSS build.
