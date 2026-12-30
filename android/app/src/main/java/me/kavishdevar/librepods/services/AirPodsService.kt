@@ -1265,9 +1265,11 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             }
 
             if (newInEarData.contains(true) && inEarData == listOf(false, false)) {
-                connectAudio(this@AirPodsService, device)
+                // Register before requesting the profile connection so we cannot miss
+                // the A2DP CONNECTED broadcast on fast devices.
                 justEnabledA2dp = true
                 registerA2dpConnectionReceiver()
+                connectAudio(this@AirPodsService, device)
                 if (MediaController.getMusicActive()) {
                     MediaController.userPlayedTheMedia = true
                 }
@@ -1281,8 +1283,15 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             val nowSingle = newInEarData.count { it } == 1
 
             if (wasNone && nowSingle) {
-                MediaController.sendPlay()
-                MediaController.iPausedTheMedia = false
+                // When A2DP was just enabled, wait for the output profile to connect.
+                // Sending PLAY here can reach the media session before Bluetooth audio
+                // is routed, and also clears iPausedTheMedia before the connection callback.
+                if (!justEnabledA2dp) {
+                    MediaController.sendPlay()
+                    MediaController.iPausedTheMedia = false
+                } else {
+                    Log.d(TAG, "Waiting for A2DP connection before resuming playback")
+                }
                 return
             }
 
@@ -1334,11 +1343,12 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
 
                     if (state == BluetoothProfile.STATE_CONNECTED && previousState != BluetoothProfile.STATE_CONNECTED && device?.address == this@AirPodsService.device?.address) {
 
-                        Log.d("MediaController", "A2DP connected, sending play command")
-                        MediaController.sendPlay()
-                        MediaController.iPausedTheMedia = false
-
+                        Log.d("MediaController", "A2DP connected; delaying playback until the audio route settles")
                         context.unregisterReceiver(this)
+                        Handler(Looper.getMainLooper()).postDelayed({
+                            MediaController.sendPlay(replayWhenPaused = true)
+                            MediaController.iPausedTheMedia = false
+                        }, 600)
                     }
                 }
             }
