@@ -198,7 +198,15 @@ object MediaController {
                 }
             }
 
-            lastKnownIsMusicActive = hasNewMusicOrMovie && isActive
+            // Some Android builds temporarily omit audio attributes from playback
+            // configurations when a media app moves to the background. Do not interpret
+            // that missing metadata as playback stopping: isMusicActive can remain true.
+            // Keep the previous music state until Android reports that playback is inactive.
+            lastKnownIsMusicActive = if (!isActive) {
+                false
+            } else {
+                hasNewMusicOrMovie || lastKnownIsMusicActive == true
+            }
         }
     }
 
