@@ -128,8 +128,7 @@ object MediaController {
             Log.d("MediaController", "Configs received: ${configs?.size ?: 0} configurations")
             configs?.forEach { config ->
                 val attrs = config.audioAttributes
-                val uidInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) "clientUid=${config.clientUid}" else "clientUid=unavailable"
-                Log.d("MediaController", "AUDIO_DIAG config=$config attributes=$attrs usage=${attrs?.usage} contentType=${attrs?.contentType} $uidInfo")
+                          Log.d("MediaController", "AUDIO_DIAG config=$config attributes=$attrs usage=${attrs?.usage} contentType=${attrs?.contentType} $uidInfo")
             }
             Log.d("MediaController", "AUDIO_DIAG active=$isActive lastKnown=$lastKnownIsMusicActive pausedByUs=$iPausedTheMedia pausedTakingOver=$pausedWhileTakingOver")
             val currentActiveContentTypes = configs?.flatMap { config ->
