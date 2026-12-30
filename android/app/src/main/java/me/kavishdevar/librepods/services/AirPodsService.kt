@@ -1343,12 +1343,12 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
 
                     if (state == BluetoothProfile.STATE_CONNECTED && previousState != BluetoothProfile.STATE_CONNECTED && device?.address == this@AirPodsService.device?.address) {
 
-                        Log.d("MediaController", "A2DP connected; delaying playback until the audio route settles")
+                        Log.d("MediaController", "A2DP connected; waiting for the Bluetooth audio route to settle")
                         context.unregisterReceiver(this)
                         Handler(Looper.getMainLooper()).postDelayed({
-                            MediaController.sendPlay(replayWhenPaused = true)
+                            MediaController.sendPlay()
                             MediaController.iPausedTheMedia = false
-                        }, 600)
+                        }, 800)
                     }
                 }
             }
