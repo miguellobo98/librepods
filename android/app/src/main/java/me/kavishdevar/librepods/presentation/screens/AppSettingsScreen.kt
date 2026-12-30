@@ -18,6 +18,8 @@
 
 package me.kavishdevar.librepods.presentation.screens
 
+import me.kavishdevar.librepods.BuildConfig
+
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
