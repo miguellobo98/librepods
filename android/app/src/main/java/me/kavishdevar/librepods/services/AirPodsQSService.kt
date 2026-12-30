@@ -232,15 +232,12 @@ class AirPodsQSService : TileService() {
     }
 
     private fun getAvailableModes(): List<Int> {
-        val modes = mutableListOf(
+        // Keep the quick-settings cycle focused on the two modes requested:
+        // Transparency and Noise Cancellation.
+        return listOf(
             NoiseControlMode.TRANSPARENCY.ordinal + 1,
-            NoiseControlMode.ADAPTIVE.ordinal + 1,
             NoiseControlMode.NOISE_CANCELLATION.ordinal + 1
         )
-        if (isOffModeEnabled()) {
-            modes.add(0, NoiseControlMode.OFF.ordinal + 1)
-        }
-        return modes
     }
 
     private fun getNextAncMode(): Int {
